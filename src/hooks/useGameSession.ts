@@ -107,6 +107,8 @@ export function useGameSession(): SessionController {
 
   const stateRef = useRef<GameState | null>(null);
   const connRef = useRef<RoomConnection | null>(null);
+  const hostApplyRef = useRef<(intent: Intent, actorId: string) => void>(() => undefined);
+  const pendingIntentTimersRef = useRef(new Set<number>());
   const reconnectingRef = useRef(false);
   const hostRef = useRef(false);
   const myIdRef = useRef<string | null>(null);
@@ -253,6 +255,30 @@ export function useGameSession(): SessionController {
     (intent: Intent, actorId: string) => {
       const prev = stateRef.current;
       if (!prev || !hostRef.current) return;
+      const wait = prev.busyUntil - Date.now();
+      if ((intent.type === "roll" || intent.type === "move") && wait > 0) {
+        const expectedPlayerId = prev.players[prev.currentPlayerIndex]?.id;
+        const expectedRollId = prev.rollId;
+        const expectedMoveSeq = prev.moveSeq;
+        let timer = 0;
+        timer = window.setTimeout(() => {
+          pendingIntentTimersRef.current.delete(timer);
+          const current = stateRef.current;
+          if (
+            !current ||
+            !hostRef.current ||
+            current.status !== "playing" ||
+            current.phase !== prev.phase ||
+            current.players[current.currentPlayerIndex]?.id !== expectedPlayerId ||
+            current.rollId !== expectedRollId ||
+            current.moveSeq !== expectedMoveSeq
+          )
+            return;
+          hostApplyRef.current(intent, actorId);
+        }, wait);
+        pendingIntentTimersRef.current.add(timer);
+        return;
+      }
       const next = applyIntent(prev, intent, actorId, Date.now());
       if (!next) return;
       commit(next);
@@ -269,6 +295,15 @@ export function useGameSession(): SessionController {
       }
     },
     [commit, publish],
+  );
+  hostApplyRef.current = hostApply;
+
+  useEffect(
+    () => () => {
+      for (const timer of pendingIntentTimersRef.current) window.clearTimeout(timer);
+      pendingIntentTimersRef.current.clear();
+    },
+    [],
   );
 
   useEffect(() => {
@@ -562,6 +597,8 @@ export function useGameSession(): SessionController {
   );
 
   const leave = useCallback(() => {
+    for (const timer of pendingIntentTimersRef.current) window.clearTimeout(timer);
+    pendingIntentTimersRef.current.clear();
     const connection = connRef.current;
     connRef.current = null;
     if (connection) {

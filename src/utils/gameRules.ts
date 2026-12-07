@@ -20,7 +20,13 @@ import {
   trackLength,
   buildLayout,
 } from "@/utils/boardGeometry";
-import { snakesLegalMoves, SNAKES_GOAL, TRANSPORT_MS } from "@/utils/snakesAndLadders";
+import {
+  createSnakesLayout,
+  DEFAULT_SNAKES_LAYOUT,
+  snakesLegalMoves,
+  SNAKES_GOAL,
+  TRANSPORT_MS,
+} from "@/utils/snakesAndLadders";
 export const DICE_MS = 880;
 export const TURN_LIMIT_MS = 15_000;
 export const HOP_MS = 340;
@@ -135,6 +141,8 @@ function baseState(partial: {
   return {
     revision: 1,
     gameMode: partial.gameMode,
+    snakesLayout:
+      partial.gameMode === "snakes" ? createSnakesLayout() : DEFAULT_SNAKES_LAYOUT,
     roomId: partial.roomId,
     hostId: partial.hostId,
     maxPlayers: partial.maxPlayers,
@@ -272,7 +280,7 @@ export function legalMoves(state: GameState, dice = state.dice): LegalMove[] {
       if (other.progress <= token.progress || other.progress > goal) continue;
       const bothInHomeLane = token.progress >= len && other.progress >= len;
       if (bothInHomeLane && dest !== other.progress) continue;
-      limit = Math.min(limit, other.progress - 1);
+      if (dest === other.progress) limit = Math.min(limit, other.progress - 1);
     }
     if (dest > limit) continue;
 
@@ -456,7 +464,7 @@ export function applyMove(state: GameState, tokenId: string, now: number): GameS
     (item) => !rankings.includes(item.id) && !playerFinished({ ...state, tokens }, item.id),
   );
   const status: GameState["status"] =
-    (state.gameMode === "snakes" ? justFinished : stillPlaying.length <= 1) ? "finished" : state.status;
+    stillPlaying.length <= 1 ? "finished" : state.status;
 
   const bonus = state.dice === 6 && !justFinished && status === "playing";
   const nextIndex = bonus
@@ -612,6 +620,7 @@ export function rematch(state: GameState, now: number): GameState {
     ...state,
     revision: state.revision + 1,
     status: "playing",
+    snakesLayout: state.gameMode === "snakes" ? createSnakesLayout() : state.snakesLayout,
     phase: "roll",
     players,
     tokens: createTokens(players, state.tokenCount),
@@ -689,6 +698,8 @@ export function applyIntent(state: GameState, intent: Intent, actorId: string, n
       ...state,
       revision: state.revision + 1,
       gameMode: intent.mode,
+      snakesLayout:
+        intent.mode === "snakes" ? createSnakesLayout() : state.snakesLayout,
       tokenCount,
       tokens: createTokens(state.players, tokenCount),
       playerStats: emptyPlayerStats(state.players),

@@ -18,7 +18,12 @@ interface LobbyProps {
   busy?: boolean;
   error?: string | null;
   onDismissError?: () => void;
-  onLocal: (count: PlayerCount, seats: SeatSetup[], name: string, gameMode: GameMode) => void;
+  onLocal: (
+    count: PlayerCount,
+    seats: SeatSetup[],
+    name: string,
+    gameMode: GameMode,
+  ) => void;
   onCreate: (count: PlayerCount, name: string, gameMode: GameMode) => void;
   onJoin: (code: string, name: string) => void;
 }
@@ -80,13 +85,16 @@ export function Lobby({
   const previewTokens = useMemo(
     () =>
       plan.flatMap((seat) =>
-        Array.from({ length: gameMode === "snakes" ? 1 : DEFAULT_TOKEN_COUNT }, (_, index) => ({
-          id: `preview-${seat}-${index}`,
-          playerId: PLAYER_THEMES[seat].id,
-          seat,
-          index,
-          progress: -1,
-        })),
+        Array.from(
+          { length: gameMode === "snakes" ? 1 : DEFAULT_TOKEN_COUNT },
+          (_, index) => ({
+            id: `preview-${seat}-${index}`,
+            playerId: PLAYER_THEMES[seat].id,
+            seat,
+            index,
+            progress: -1,
+          }),
+        ),
       ),
     [plan, gameMode],
   );
@@ -108,38 +116,84 @@ export function Lobby({
   });
 
   const trimmed = name.trim();
-  const preview = gameMode === "snakes" ? (
-    <SnakesBoard tokens={previewTokens} players={previewPlayers} currentSeat={activeSeat} legalTokenIds={[]} lastMove={null} />
-  ) : (
-    <LudoBoard layout={layout} tokens={previewTokens} players={previewPlayers} currentSeat={activeSeat} legalTokenIds={[]} lastMove={null} />
-  );
+  const preview =
+    gameMode === "snakes" ? (
+      <SnakesBoard
+        tokens={previewTokens}
+        players={previewPlayers}
+        currentSeat={activeSeat}
+        legalTokenIds={[]}
+        lastMove={null}
+      />
+    ) : (
+      <LudoBoard
+        layout={layout}
+        tokens={previewTokens}
+        players={previewPlayers}
+        currentSeat={activeSeat}
+        legalTokenIds={[]}
+        lastMove={null}
+      />
+    );
 
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center gap-10 px-4 py-6 lg:items-stretch lg:justify-start lg:gap-0 lg:px-0 lg:py-0">
-      <div className="hidden min-w-0 flex-1 lg:flex lg:items-center lg:justify-center lg:p-8">
-        <div className="w-full max-w-[720px]">
-          {preview}
+    <div className="lobby-page flex min-h-dvh w-full items-center justify-center gap-10 px-4 py-6 lg:items-stretch lg:justify-start lg:gap-0 lg:px-0 lg:py-0">
+      <div className="lobby-stage hidden min-w-0 flex-1 lg:flex lg:flex-col lg:items-center lg:justify-center lg:p-8">
+        <div className="w-full max-w-[760px]">
+          <div className="lobby-stage-heading mb-4 flex items-center justify-between gap-4 px-2">
+            <div className="flex items-center gap-3">
+              <span className="lobby-stage-icon grid h-11 w-11 place-items-center rounded-2xl">
+                <Dices size={21} />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold">میز بازی</p>
+                <p className="mt-0.5 text-xs opacity-70">
+                  پیش‌نمایش {gameMode === "snakes" ? "مار و پله" : "منچ"}
+                </p>
+              </div>
+            </div>
+            <span className="lobby-preview-tag rounded-full px-3 py-1.5 text-xs font-bold">
+              {faDigits(count)} بازیکن
+            </span>
+          </div>
+          <div className="lobby-table">{preview}</div>
+          <div className="lobby-stage-footer mt-4 flex items-center justify-between px-2 text-xs">
+            <span className="flex items-center gap-1.5">
+              {plan.map((seat) => (
+                <span
+                  key={seat}
+                  className="h-2.5 w-2.5 rounded-full ring-2 ring-white/15"
+                  style={{ backgroundColor: themeFor(seat).hex }}
+                />
+              ))}
+            </span>
+          </div>
         </div>
       </div>
 
-      <section className="lobby-card relative w-full max-w-[420px] overflow-hidden rounded-[2rem] bg-white/90 p-5 shadow-[0_24px_60px_rgba(18,48,78,0.14)] ring-1 ring-white lg:h-dvh lg:min-h-0 lg:w-[440px] lg:max-w-[440px] lg:shrink-0 lg:overflow-y-auto lg:rounded-l-none lg:rounded-r-[2rem] lg:px-7 lg:py-8 lg:shadow-[12px_0_48px_rgba(18,48,78,0.12)]">
+      <section className="lobby-card relative w-full max-w-[440px] overflow-hidden rounded-[2rem] p-5 shadow-[0_24px_60px_rgba(18,48,78,0.14)] ring-1 ring-white lg:h-dvh lg:min-h-0 lg:w-[460px] lg:max-w-[460px] lg:shrink-0 lg:overflow-y-auto lg:rounded-l-none lg:rounded-r-[2rem] lg:px-7 lg:py-8 lg:shadow-[12px_0_48px_rgba(18,48,78,0.12)]">
         <div className="pointer-events-none absolute -left-8 -top-10 h-28 w-28 rounded-full bg-[#ffe08a]/70 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-8 -right-6 h-24 w-24 rounded-full bg-[#7ec8f0]/60 blur-2xl lg:bottom-4" />
-        <div className="relative flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold tracking-wide text-[#b68119]">
-              بازی اصیل ایرانی
-            </p>
-            <h1 className="mt-1 font-display text-4xl leading-none text-[#14324f]">
-              {gameMode === "snakes" ? "مار و پله" : "منچ بازی"}
-            </h1>
+        <div className="lobby-brand relative flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="lobby-brand-mark grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
+              <Dices size={23} />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold tracking-wide opacity-70">
+                یه بازی خوب، باهم
+              </p>
+              <h1 className="mt-0.5 font-display text-3xl leading-tight">
+                {gameMode === "snakes" ? "مار و پله" : "منچ بازی"}
+              </h1>
+            </div>
           </div>
           <ThemeToggle />
         </div>
         <div
-          className="relative mt-5 flex gap-1.5 rounded-2xl bg-[#eaf2f7] p-1.5"
+          className="lobby-tabs relative mt-5 flex gap-1.5 rounded-2xl p-1.5"
           role="tablist"
-          aria-label="نوع بازی"
+          aria-label="روش بازی"
         >
           <button
             type="button"
@@ -162,15 +216,17 @@ export function Lobby({
         </div>
 
         {!joinWide ? (
-          <div className="relative mt-4">
+          <div className="relative mt-5">
             <GameModePicker value={gameMode} disabled={busy} onChange={setGameMode} />
           </div>
         ) : (
-          <p className="mt-4 text-xs text-[#5a7e99]">نوع بازی را میزبان اتاق انتخاب می‌کند.</p>
+          <p className="lobby-host-note mt-4 rounded-xl px-3 py-2 text-xs leading-5">
+            نوع بازی این اتاق را میزبان انتخاب کرده است.
+          </p>
         )}
 
         <input
-          className="field mt-5"
+          className="field lobby-name-field mt-5"
           maxLength={18}
           value={name}
           placeholder="نام شما"
@@ -179,8 +235,8 @@ export function Lobby({
         />
 
         {panel === "offline" ? (
-          <div className="mt-4">
-            <p className="mb-2 text-xs font-bold text-[#5a7e99]">رنگ مهره شما</p>
+          <div className="lobby-subsection mt-4">
+            <p className="mb-2 text-xs font-bold">رنگ مهره شما</p>
             <div className="flex flex-wrap gap-2">
               {choices.map((seat) => {
                 const theme = themeFor(seat);
@@ -189,7 +245,7 @@ export function Lobby({
                   <button
                     key={theme.id}
                     type="button"
-                    className={`h-9 w-9 rounded-full ${on ? "ring-2 ring-[#14324f] ring-offset-2" : ""}`}
+                    className={`lobby-seat-color h-9 w-9 rounded-full ${on ? "ring-2 ring-[#14324f] ring-offset-2" : ""}`}
                     style={{ background: theme.hex }}
                     aria-label={theme.label}
                     aria-pressed={on}
@@ -203,17 +259,23 @@ export function Lobby({
 
         {panel === "offline" ? (
           <>
-            <div className="mt-4 grid grid-cols-5 gap-2">
-              {COUNTS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`count-btn ${count === value ? "count-on" : ""}`}
-                  onClick={() => setCount(value)}
-                >
-                  {faDigits(value)}
-                </button>
-              ))}
+            <div className="lobby-choice-section mt-5">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold">چند نفر بازی می‌کنید؟</p>
+                <span className="text-[11px] opacity-60">۲ تا ۶ نفر</span>
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {COUNTS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`count-btn ${count === value ? "count-on" : ""}`}
+                    onClick={() => setCount(value)}
+                  >
+                    {faDigits(value)}
+                  </button>
+                ))}
+              </div>
             </div>
             <ul className="mt-4 space-y-2">
               {plan.map((boardSeat, index) => {
@@ -222,7 +284,7 @@ export function Lobby({
                 return (
                   <li
                     key={theme.id}
-                    className="flex items-center gap-2 rounded-2xl bg-[#f4f9fd] px-2 py-1"
+                    className="lobby-player-row flex items-center gap-2 rounded-2xl px-2 py-1"
                   >
                     <span
                       className="h-7 w-7 shrink-0 rounded-full"
@@ -245,7 +307,8 @@ export function Lobby({
                     {index === 0 ? null : (
                       <button
                         type="button"
-                        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${seat.kind === "bot" ? "bg-[#14324f] text-white" : "bg-white text-[#14324f] ring-1 ring-[#14324f]/15"}`}
+                        className="lobby-player-type shrink-0 rounded-full px-3 py-1.5 text-xs font-bold"
+                        data-kind={seat.kind}
                         onClick={() =>
                           setSeats((prev) =>
                             prev.map((item, i) =>
@@ -273,7 +336,7 @@ export function Lobby({
             </ul>
             <button
               type="button"
-              className="btn-primary mt-4 w-full"
+              className="btn-primary lobby-start-button mt-4 w-full"
               disabled={busy || !trimmed}
               onClick={() =>
                 onLocal(
@@ -294,7 +357,7 @@ export function Lobby({
         ) : (
           <>
             <div
-              className="mt-4 flex gap-1.5 rounded-2xl bg-[#eaf2f7] p-1.5"
+              className="lobby-tabs mt-4 flex gap-1.5 rounded-2xl bg-[#eaf2f7] p-1.5"
               role="tablist"
               aria-label="روش بازی آنلاین"
             >
@@ -319,21 +382,27 @@ export function Lobby({
             </div>
             {onlineMode === "create" ? (
               <>
-                <div className="mt-4 grid grid-cols-5 gap-2">
-                  {COUNTS.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`count-btn ${count === value ? "count-on" : ""}`}
-                      onClick={() => setCount(value)}
-                    >
-                      {faDigits(value)}
-                    </button>
-                  ))}
+                <div className="lobby-choice-section mt-5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-xs font-bold">تعداد بازیکن‌ها</p>
+                    <span className="text-[11px] opacity-60">۲ تا ۶ نفر</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {COUNTS.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`count-btn ${count === value ? "count-on" : ""}`}
+                        onClick={() => setCount(value)}
+                      >
+                        {faDigits(value)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"
-                  className="btn-primary mt-4 w-full"
+                  className="btn-primary lobby-start-button mt-4 w-full"
                   disabled={busy || !trimmed}
                   onClick={() => onCreate(count, trimmed, gameMode)}
                 >
@@ -343,7 +412,7 @@ export function Lobby({
             ) : (
               <>
                 <input
-                  className="field mt-4 text-center tracking-[0.28em] uppercase"
+                  className="field lobby-code-field mt-4 text-center tracking-[0.28em] uppercase"
                   value={code}
                   maxLength={8}
                   placeholder="کد اتاق"
@@ -352,7 +421,7 @@ export function Lobby({
                 />
                 <button
                   type="button"
-                  className="btn-primary mt-4 w-full"
+                  className="btn-primary lobby-start-button mt-4 w-full"
                   disabled={busy || !trimmed || code.trim().length < 4}
                   onClick={() => onJoin(code, trimmed)}
                 >
@@ -373,8 +442,14 @@ export function Lobby({
           </button>
         ) : null}
 
-        <div className="mx-auto mt-6 w-full max-w-sm lg:hidden">
-          {preview}
+        <div className="lobby-mobile-preview mx-auto mt-6 w-full max-w-sm lg:hidden">
+          <div className="mb-3 flex items-center justify-between px-1">
+            <span className="text-xs font-bold">صفحهٔ بازی</span>
+            <span className="text-[11px] opacity-60">
+              {gameMode === "snakes" ? "مار و پله" : `${faDigits(count)} نفره`}
+            </span>
+          </div>
+          <div className="lobby-table">{preview}</div>
         </div>
       </section>
     </div>

@@ -27,7 +27,6 @@ import { Dice } from "@/components/Dice";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LudoBoard } from "@/components/LudoBoard";
 import { SnakesBoard } from "@/components/SnakesBoard";
-import { GameModePicker } from "@/components/GameModePicker";
 
 interface GameScreenProps {
   state: GameState;
@@ -334,6 +333,7 @@ export function GameScreen(props: GameScreenProps) {
             <div className="board-fit">
               {snakes ? (
                 <SnakesBoard
+                  layout={state.snakesLayout}
                   tokens={state.tokens}
                   players={state.players}
                   currentSeat={displayed?.seat ?? null}
@@ -717,8 +717,8 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
       <h2 className="font-display text-3xl text-[#14324f]">
         {state.roomId ?? (state.gameMode === "snakes" ? "مار و پله" : "منچ بازی")}
       </h2>
-      <section className="mt-4 overflow-hidden rounded-3xl border border-slate-200/80 bg-white/90 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:bg-slate-900/85 dark:shadow-black/20">
-        <div className="flex items-center gap-3 border-b border-slate-200/70 bg-gradient-to-l from-sky-50 to-white px-4 py-3 dark:border-white/10 dark:from-slate-800 dark:to-slate-900">
+      <section className="lobby-settings-card mt-4 overflow-hidden rounded-3xl border border-slate-200/80 bg-white/90 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:bg-slate-900/85 dark:shadow-black/20">
+        <div className="lobby-settings-head flex items-center gap-3 border-b border-slate-200/70 bg-gradient-to-l from-sky-50 to-white px-4 py-3 dark:border-white/10 dark:from-slate-800 dark:to-slate-900">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
             <Settings2 size={19} />
           </span>
@@ -741,12 +741,10 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
           )}
         </div>
 
-        <div className="space-y-4 p-3">
-          <GameModePicker value={state.gameMode ?? "ludo"} disabled={!isHost}
-            onChange={(mode) => onAct({ type: "set-game-mode", mode })} />
+        <div className="lobby-settings-content space-y-4 p-3">
           {state.gameMode === "snakes" ? (
-            <p className="rounded-2xl bg-[#eef6fb] px-3 py-2 text-xs leading-6 text-[#24506f]">
-              هر بازیکن یک مهره دارد. ورود با شش؛ اولین نفر در خانهٔ ۱۰۰ برنده است.
+            <p className="lobby-rules-note rounded-2xl bg-[#eef6fb] px-3 py-2 text-xs leading-6 text-[#24506f]">
+              هر بازیکن یک مهره دارد. ورود با شش؛ بازی تا رسیدن همه به‌جز یک بازیکن به خانهٔ ۱۰۰ ادامه دارد.
             </p>
           ) : (
           <div>
@@ -774,7 +772,7 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
           </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="lobby-timer-setting rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex items-center gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-300">
                 <Clock3 size={17} />
@@ -827,7 +825,8 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
                 return (
                   <div
                     key={player.id}
-                    className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-slate-200/70 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-800/70"
+                    className="lobby-seat-setting flex min-h-12 items-center gap-2.5 rounded-2xl border border-slate-200/70 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-800/70"
+                    style={{ borderInlineStart: `3px solid ${currentTheme.hex}` }}
                   >
                     <span
                       className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white shadow-sm"
@@ -906,7 +905,7 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
         <div className="mt-4 grid gap-2">
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost lobby-add-bot"
             disabled={empty === 0}
             onClick={() => onAct({ type: "add-bot" })}
           >
@@ -914,7 +913,7 @@ function LobbyPanel({ state, isHost, online, onAct }: GameScreenProps) {
           </button>
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary lobby-start-button"
             disabled={state.players.length < 2 || state.players.length > state.maxPlayers}
             onClick={() => onAct({ type: "start" })}
           >
@@ -935,7 +934,7 @@ function ArriveNote({ state }: { state: GameState }) {
   const theme = themeFor(move.seat);
   const finished = player ? playerFinished(state, player.id) : false;
   const text = state.gameMode === "snakes"
-    ? `${player?.name ?? "بازیکن"} به خانهٔ ۱۰۰ رسید و برنده شد!`
+    ? `${player?.name ?? "بازیکن"} به خانهٔ ۱۰۰ رسید!`
     : finished
     ? `${player?.name ?? "بازیکن"} هر ${faDigits(state.tokenCount)} مهره را در خانه‌های رنگی نشاند.`
     : `${player?.name ?? "بازیکن"} یک مهره را در خانه رنگی نشاند.`;
@@ -1106,7 +1105,7 @@ function SeatCard({
 function Rules({ state, onClose }: { state: GameState; onClose: () => void }) {
   const snakes = state.gameMode === "snakes";
   const rules = snakes ? [
-    "هر بازیکن یک مهره دارد. اولین نفری که به خانهٔ ۱۰۰ برسد برنده است و بازی تمام می‌شود.",
+    "با رسیدن به خانهٔ ۱۰۰، رتبهٔ بازیکن ثبت می‌شود؛ بازی بعد از رسیدن همه به‌جز یک نفر تمام می‌شود.",
     "برای ورود باید ۶ بیاوری؛ با اولین شش وارد خانهٔ ۱ می‌شوی و یک نوبت جایزه می‌گیری.",
     "بعد از ورود، مهره به‌اندازهٔ تاس حرکت می‌کند. با هر شش یک نوبت جایزه داری.",
     "اگر روی ابتدای نردبان بایستی، بالا می‌روی؛ اگر روی سر مار بایستی، تا دم آن پایین می‌آیی.",

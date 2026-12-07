@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { LastMove, Player, Point, Token } from "@/types/game";
+import type { LastMove, Player, Point, SnakesLayout, Token } from "@/types/game";
 import { HOP_MS, moveDuration } from "@/utils/gameRules";
 import { faDigits, themeFor } from "@/utils/palette";
 import {
-  curvePoint, LADDERS, SNAKES, SNAKES_CELL, snakeCurve, snakesPoint,
+  curvePoint, DEFAULT_SNAKES_LAYOUT, SNAKES_CELL, snakeCurve, snakesPoint,
   TRANSPORT_MS, waitingPoint,
 } from "@/utils/snakesAndLadders";
 
@@ -13,13 +13,22 @@ interface SnakesBoardProps {
   currentSeat: number | null;
   legalTokenIds: string[];
   lastMove: LastMove | null;
+  layout?: SnakesLayout;
   onToken?: (tokenId: string) => void;
 }
 
 const CELL_COLORS = Array.from({ length: 5 }, (_, i) => `var(--snakes-cell-${i + 1})`);
 const SNAKE_COLORS = ["#e89327", "#39a66b", "#cf4f96", "#e1ae24", "#42945c", "#a653bb"];
 
-export function SnakesBoard({ tokens, players, currentSeat, legalTokenIds, lastMove, onToken }: SnakesBoardProps) {
+export function SnakesBoard({
+  tokens,
+  players,
+  currentSeat,
+  legalTokenIds,
+  lastMove,
+  layout = DEFAULT_SNAKES_LAYOUT,
+  onToken,
+}: SnakesBoardProps) {
   const offsets = useMemo(() => {
     const groups = new Map<number, Token[]>();
     for (const token of tokens) {
@@ -57,8 +66,8 @@ export function SnakesBoard({ tokens, players, currentSeat, legalTokenIds, lastM
               </g>
             );
           })}
-          {LADDERS.map(([from, to]) => <Ladder key={from} from={from} to={to} />)}
-          {SNAKES.map(([from, to], i) => <Snake key={from} from={from} to={to} color={SNAKE_COLORS[i]} />)}
+          {layout.ladders.map(([from, to]) => <Ladder key={from} from={from} to={to} />)}
+          {layout.snakes.map(([from, to], i) => <Snake key={from} from={from} to={to} color={SNAKE_COLORS[i]} />)}
           <rect x="40" y="20" width="920" height="920" rx="3" fill="none" stroke="var(--snakes-edge)" strokeWidth="5" />
           <text x="74" y="923" fontSize="17" fontWeight="800" fill="var(--snakes-ink)" direction="ltr">شروع →</text>
           <text x="84" y="91" textAnchor="middle" fontSize="30" fill="var(--snakes-star)" aria-hidden="true">★</text>

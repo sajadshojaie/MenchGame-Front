@@ -8,12 +8,14 @@ import {
 } from "../src/utils/gameRules.ts";
 import {
   curvePoint, LADDERS, SNAKES, SNAKES_CELL, snakeCurve, snakesPoint, TRANSPORT_MS,
+  createSnakesLayout, DEFAULT_SNAKES_LAYOUT,
 } from "../src/utils/snakesAndLadders.ts";
 
 function fresh(count: PlayerCount = 4, mode: GameMode = "snakes"): GameState {
-  return createLocalMatch(count, Array.from({ length: count }, (_, i) => ({
+  const state = createLocalMatch(count, Array.from({ length: count }, (_, i) => ({
     name: `Player ${i}`, kind: "human" as const,
   })), "Host", 5, mode);
+  return { ...state, snakesLayout: DEFAULT_SNAKES_LAYOUT };
 }
 
 function positioned(progress: number, count: PlayerCount = 4): GameState {
@@ -35,6 +37,106 @@ function clickMove(state: GameState): GameState {
   assert.ok(result, "a click by the current player must apply the move");
   return result;
 }
+
+function seededRandom(seed: number): () => number {
+  let value = seed;
+  return () => {
+    value = (value * 48271) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+}
+
+function assertValidLayout(layout: GameState["snakesLayout"]) {
+  assert.equal(layout.ladders.length, 7);
+  assert.equal(layout.snakes.length, 6);
+  const endpoints = [...layout.ladders, ...layout.snakes].flat();
+  assert.equal(new Set(endpoints).size, endpoints.length);
+  for (const [from, to] of layout.ladders) {
+    assert.ok(from >= 2 && to <= 96 && to - from >= 12 && to - from <= 28);
+  }
+  for (const [from, to] of layout.snakes) {
+    assert.ok(from <= 99 && to >= 2 && from - to >= 12 && from - to <= 28);
+  }
+
+  const endpointPoints = endpoints.map(snakesPoint);
+  for (let i = 0; i < endpointPoints.length; i++) {
+    for (let j = i + 1; j < endpointPoints.length; j++) {
+      const gap = pointDistance(endpointPoints[i], endpointPoints[j]);
+      assert.ok(gap >= 100, `endpoints ${endpoints[i]} and ${endpoints[j]} are ${gap} apart`);
+    }
+  }
+
+  const paths = [...layout.ladders, ...layout.snakes].map((pair) => transportSamples(pair));
+  for (let i = 0; i < paths.length; i++) {
+    for (let j = i + 1; j < paths.length; j++) {
+      const gap = Math.min(
+        ...paths[i].flatMap((point) => paths[j].map((other) => pointDistance(point, other))),
+      );
+      assert.ok(gap >= 30, `transport paths are too close (${gap})`);
+    }
+  }
+}
+
+function transportSamples([from, to]: readonly [number, number]) {
+  if (from < to) {
+    const start = snakesPoint(from);
+    const end = snakesPoint(to);
+    return Array.from({ length: 33 }, (_, index) => {
+      const progress = index / 32;
+      return {
+        x: start.x + (end.x - start.x) * progress,
+        y: start.y + (end.y - start.y) * progress,
+      };
+    });
+  }
+
+  const curve = snakeCurve(from, to);
+  return Array.from({ length: 33 }, (_, index) => curvePoint(curve, index / 32));
+}
+
+function pointDistance(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+test("new Snakes matches receive a complete randomized board layout", () => {
+  const local = createLocalMatch(
+    2,
+    [{ name: "A", kind: "human" }, { name: "B", kind: "bot" }],
+    "A",
+    4,
+    "snakes",
+  );
+  const room = createLobby({
+    roomId: "ROOM",
+    hostId: "host",
+    hostName: "Host",
+    count: 2,
+    peerId: "host",
+    gameMode: "snakes",
+  });
+  assertValidLayout(local.snakesLayout);
+  assertValidLayout(room.snakesLayout);
+
+  const first = createSnakesLayout(seededRandom(17));
+  const second = createSnakesLayout(seededRandom(29));
+  assertValidLayout(first);
+  assertValidLayout(second);
+  assert.notDeepEqual(first, second);
+});
+
+test("randomized transports stay visually separated across different seeds", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    assertValidLayout(createSnakesLayout(seededRandom(seed)));
+  }
+});
+
+test("Snakes rules use the layout carried by each match", () => {
+  const layout = { ladders: [[4, 22]] as const, snakes: [[40, 10]] as const };
+  const ladderMove = clickMove(applyRoll({ ...positioned(3), snakesLayout: layout }, 1, 1000));
+  const snakeMove = clickMove(applyRoll({ ...positioned(39), snakesLayout: layout }, 1, 1000));
+  assert.equal(ladderMove.tokens[0].progress, 22);
+  assert.equal(snakeMove.tokens[0].progress, 10);
+});
 
 test("existing games still default to Ludo", () => {
   const local = createLocalMatch(2, [{ name: "A", kind: "human" }, { name: "B", kind: "bot" }], "A");
@@ -207,20 +309,45 @@ test("a six still awards another roll when the token would overshoot", () => {
 });
 
 for (const count of [2, 3, 4, 5, 6] as const) {
-  test(`the first exact finish ends a ${count}-player match immediately`, () => {
+  test(`a ${count}-player match continues until only one player remains unfinished`, () => {
     const rolled = applyRoll(positioned(99, count), 1, 1000);
     const moved = clickMove(rolled);
     assert.equal(moved.tokens[0].progress, 100);
-    assert.equal(moved.status, "finished");
-    assert.equal(moved.rollDeadline, 0);
+    assert.equal(moved.status, count === 2 ? "finished" : "playing");
+    assert.equal(moved.rollDeadline === 0, count === 2);
     assert.deepEqual(moved.rankings, [moved.players[0].id]);
     assert.equal(playerFinished(moved, moved.players[0].id), true);
     assert.equal(tokenParked(moved, moved.tokens[0].id), true);
     assert.ok(moved.tokens.slice(1).every((token) => token.progress === -1));
-    assert.deepEqual(legalMoves(moved), []);
-    assert.equal(applyIntent(moved, { type: "roll" }, moved.hostId, moved.busyUntil), null);
+    if (count === 2) {
+      assert.deepEqual(legalMoves(moved), []);
+      assert.equal(applyIntent(moved, { type: "roll" }, moved.hostId, moved.busyUntil), null);
+    } else {
+      assert.equal(moved.currentPlayerIndex, 1);
+      assert.equal(moved.phase, "roll");
+    }
   });
 }
+
+test("the match ends when all but one player have reached square 100", () => {
+  let state = fresh(4);
+  for (let index = 0; index < 3; index++) {
+    const player = state.players[index];
+    state = {
+      ...state,
+      currentPlayerIndex: index,
+      tokens: state.tokens.map((token) =>
+        token.playerId === player.id ? { ...token, progress: 99 } : token,
+      ),
+    };
+    state = clickMove(applyRoll(state, 1, state.busyUntil));
+    assert.equal(state.status, index === 2 ? "finished" : "playing");
+  }
+
+  assert.deepEqual(state.rankings, state.players.slice(0, 3).map((player) => player.id));
+  assert.equal(state.tokens[3].progress, -1);
+  assert.deepEqual(legalMoves(state), []);
+});
 
 test("Snakes permits a third consecutive six; Ludo keeps its previous rule", () => {
   const snake = { ...positioned(60), consecutiveSixes: 2 };
@@ -269,6 +396,7 @@ test("joining, reconnecting and JSON synchronization preserve the mode and posit
   const away = markPeerAway(restored, "guest-peer");
   const back = reattachHuman(away, "guest", "new-guest-peer");
   assert.equal(back.gameMode, "snakes");
+  assert.deepEqual(back.snakesLayout, playing.snakesLayout);
   assert.deepEqual(back.tokens, moved.tokens);
   assert.deepEqual(back.lastMove, moved.lastMove);
   assert.equal(back.players[1].peerId, "new-guest-peer");
@@ -280,6 +408,8 @@ test("rematch resets the board but keeps Snakes and one token per player", () =>
   assert.equal(next.gameMode, "snakes");
   assert.equal(next.tokenCount, 1);
   assert.equal(next.status, "playing");
+  assertValidLayout(next.snakesLayout);
+  assert.notDeepEqual(next.snakesLayout, finished.snakesLayout);
   assert.deepEqual(next.rankings, []);
   assert.deepEqual(next.introducedIds, []);
   assert.equal(next.lastMove, null);

@@ -1,6 +1,12 @@
 export type PlayerCount = 2 | 3 | 4 | 5 | 6;
 export type TokenCount = 1 | 2 | 3 | 4 | 5;
 export type GameMode = "ludo" | "snakes";
+export type SnakesTransport = readonly [number, number];
+
+export interface SnakesLayout {
+  ladders: ReadonlyArray<SnakesTransport>;
+  snakes: ReadonlyArray<SnakesTransport>;
+}
 
 export type MatchStatus = "lobby" | "playing" | "finished";
 
@@ -51,6 +57,7 @@ export interface PlayerStats {
 export interface GameState {
   revision: number;
   gameMode: GameMode;
+  snakesLayout: SnakesLayout;
   roomId: string | null;
   hostId: string;
   maxPlayers: PlayerCount;

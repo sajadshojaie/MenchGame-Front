@@ -467,6 +467,35 @@ for (const count of [2, 3, 4, 5, 6] as PlayerCount[]) {
 
 {
   let state = fresh(4);
+  const [front, rear] = state.tokens.filter(
+    (token) => token.playerId === state.players[0].id,
+  );
+  state = {
+    ...state,
+    phase: "move",
+    dice: 5,
+    tokens: state.tokens.map((token) => {
+      if (token.id === front.id) return { ...token, progress: 7 };
+      if (token.id === rear.id) return { ...token, progress: 3 };
+      return token;
+    }),
+  };
+  assert.equal(
+    legalMoves(state).find((move) => move.tokenId === rear.id)?.to,
+    8,
+    "a token can pass a teammate on the shared track",
+  );
+
+  state = { ...state, dice: 4 };
+  assert.equal(
+    legalMoves(state).some((move) => move.tokenId === rear.id),
+    false,
+    "a token cannot land on a teammate on the shared track",
+  );
+}
+
+{
+  let state = fresh(4);
   const len = trackLength(4);
   const current = state.players[1];
   const finalToken = state.tokens.find(
