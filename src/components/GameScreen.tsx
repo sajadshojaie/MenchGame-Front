@@ -168,7 +168,7 @@ export function GameScreen(props: GameScreenProps) {
   }, [arrivalMoveId, arrivalMoveFrom, arrivalMoveTo, layout.trackLength]);
 
   return (
-    <div className="flex h-dvh min-w-0 flex-col overflow-hidden sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(190px,30%)] sm:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="game-screen lobby-page flex h-dvh min-w-0 flex-col overflow-hidden sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(190px,30%)] sm:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_380px]">
       <header className="game-header relative z-30 flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#14324f]/10 px-2 py-2 sm:col-span-2 sm:gap-3 sm:px-3 lg:px-4 lg:py-3">
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg leading-none text-[#14324f] sm:text-xl lg:text-2xl">

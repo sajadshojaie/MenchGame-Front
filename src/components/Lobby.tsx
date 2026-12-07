@@ -31,6 +31,8 @@ interface LobbyProps {
 const COUNTS: PlayerCount[] = [2, 3, 4, 5, 6];
 const NAME_KEY = "manch-name";
 const COLOR_KEY = "manch-color";
+const LOBBY_STEPS = ["بازی", "روش بازی", "تنظیمات"] as const;
+type LobbyStep = 1 | 2 | 3;
 
 export function Lobby({
   initialRoom = "",
@@ -42,6 +44,7 @@ export function Lobby({
   onJoin,
 }: LobbyProps) {
   const [count, setCount] = useState<PlayerCount>(4);
+  const [step, setStep] = useState<LobbyStep>(initialRoom ? 3 : 1);
   const [gameMode, setGameMode] = useState<GameMode>("ludo");
   const [name, setName] = useState("");
   const [mySeat, setMySeat] = useState(0);
@@ -190,201 +193,145 @@ export function Lobby({
           </div>
           <ThemeToggle />
         </div>
-        <div
-          className="lobby-tabs relative mt-5 flex gap-1.5 rounded-2xl p-1.5"
-          role="tablist"
-          aria-label="روش بازی"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={panel === "online"}
-            className={`seg rounded-xl py-2.5 text-sm font-bold ${panel === "online" ? "seg-on" : ""}`}
-            onClick={() => setPanel("online")}
-          >
-            <Link2 size={16} /> آنلاین
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={panel === "offline"}
-            className={`seg rounded-xl py-2.5 text-sm font-bold ${panel === "offline" ? "seg-on" : ""}`}
-            onClick={() => setPanel("offline")}
-          >
-            <Dices size={16} /> آفلاین
-          </button>
-        </div>
+        <ol className="lobby-step-progress" aria-label="مراحل شروع بازی">
+          {LOBBY_STEPS.map((label, index) => {
+            const number = (index + 1) as LobbyStep;
+            const complete = Boolean(initialRoom) || step > number;
+            return (
+              <li
+                key={label}
+                className={`lobby-step-item ${step === number ? "is-current" : ""} ${complete ? "is-complete" : ""}`}
+                aria-current={step === number ? "step" : undefined}
+              >
+                <span className="lobby-step-number">{faDigits(number)}</span>
+                <span className="lobby-step-label">{label}</span>
+              </li>
+            );
+          })}
+        </ol>
 
-        {!joinWide ? (
-          <div className="relative mt-5">
-            <GameModePicker value={gameMode} disabled={busy} onChange={setGameMode} />
-          </div>
-        ) : (
-          <p className="lobby-host-note mt-4 rounded-xl px-3 py-2 text-xs leading-5">
-            نوع بازی این اتاق را میزبان انتخاب کرده است.
+        <header className="lobby-step-heading">
+          <span className="lobby-step-count">
+            مرحلهٔ {faDigits(step)} از {faDigits(3)}
+          </span>
+          <h2 id="lobby-step-title">
+            {step === 1 ? "چه بازی‌ای انجام می‌دهیم؟" : null}
+            {step === 2 ? "چطور بازی می‌کنید؟" : null}
+            {step === 3
+              ? panel === "offline"
+                ? "آماده‌سازی بازی"
+                : "تنظیم بازی آنلاین"
+              : null}
+          </h2>
+          <p>
+            {step === 1 ? "اول بازی مورد علاقه‌ات را انتخاب کن." : null}
+            {step === 2 ? "بازی با دوستان یا دورهمی آفلاین را انتخاب کن." : null}
+            {step === 3
+              ? panel === "offline"
+                ? "اسم، رنگ و بازیکن‌های میز را مشخص کن."
+                : "نامت را وارد کن و اتاق بساز یا با کد وارد شو."
+              : null}
           </p>
-        )}
+        </header>
 
-        <input
-          className="field lobby-name-field mt-5"
-          maxLength={18}
-          value={name}
-          placeholder="نام شما"
-          aria-label="نام شما"
-          onChange={(event) => rememberName(event.target.value)}
-        />
+        {step === 1 ? (
+          <div className="lobby-step-content" aria-labelledby="lobby-step-title">
+            <GameModePicker value={gameMode} disabled={busy} onChange={setGameMode} />
+            <button
+              type="button"
+              className="btn-primary lobby-start-button mt-5 w-full"
+              onClick={() => setStep(2)}
+            >
+              ادامه به انتخاب روش بازی
+            </button>
+          </div>
+        ) : null}
 
-        {panel === "offline" ? (
-          <div className="lobby-subsection mt-4">
-            <p className="mb-2 text-xs font-bold">رنگ مهره شما</p>
-            <div className="flex flex-wrap gap-2">
-              {choices.map((seat) => {
-                const theme = themeFor(seat);
-                const on = seat === activeSeat;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    className={`lobby-seat-color h-9 w-9 rounded-full ${on ? "ring-2 ring-[#14324f] ring-offset-2" : ""}`}
-                    style={{ background: theme.hex }}
-                    aria-label={theme.label}
-                    aria-pressed={on}
-                    onClick={() => chooseColor(seat)}
-                  />
-                );
-              })}
+        {step === 2 ? (
+          <div className="lobby-step-content">
+            <div className="lobby-play-options" role="group" aria-label="روش بازی">
+              <button
+                type="button"
+                className={`lobby-play-choice ${panel === "online" ? "is-selected" : ""}`}
+                aria-pressed={panel === "online"}
+                onClick={() => setPanel("online")}
+              >
+                <Link2 size={24} />
+                <span>آنلاین</span>
+                <small>ساخت اتاق یا ورود با کد</small>
+              </button>
+              <button
+                type="button"
+                className={`lobby-play-choice ${panel === "offline" ? "is-selected" : ""}`}
+                aria-pressed={panel === "offline"}
+                onClick={() => setPanel("offline")}
+              >
+                <Dices size={24} />
+                <span>آفلاین</span>
+                <small>بازی دورهمی روی همین دستگاه</small>
+              </button>
+            </div>
+            <div className="lobby-step-actions">
+              <button
+                type="button"
+                className="lobby-back-button"
+                onClick={() => setStep(1)}
+              >
+                مرحلهٔ قبل
+              </button>
+              <button
+                type="button"
+                className="btn-primary lobby-start-button"
+                onClick={() => setStep(3)}
+              >
+                ادامه به تنظیمات
+              </button>
             </div>
           </div>
         ) : null}
 
-        {panel === "offline" ? (
-          <>
-            <div className="lobby-choice-section mt-5">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-bold">چند نفر بازی می‌کنید؟</p>
-                <span className="text-[11px] opacity-60">۲ تا ۶ نفر</span>
-              </div>
-              <div className="grid grid-cols-5 gap-2">
-                {COUNTS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`count-btn ${count === value ? "count-on" : ""}`}
-                    onClick={() => setCount(value)}
-                  >
-                    {faDigits(value)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <ul className="mt-4 space-y-2">
-              {plan.map((boardSeat, index) => {
-                const seat = seats[index];
-                const theme = themeFor(boardSeat);
-                return (
-                  <li
-                    key={theme.id}
-                    className="lobby-player-row flex items-center gap-2 rounded-2xl px-2 py-1"
-                  >
-                    <span
-                      className="h-7 w-7 shrink-0 rounded-full"
-                      style={{ background: theme.hex }}
-                    />
-                    <input
-                      className="field !border-transparent !bg-transparent !py-1.5"
-                      value={index === 0 ? trimmed || "شما" : seat.name}
-                      disabled={index === 0}
-                      maxLength={18}
-                      aria-label={theme.label}
-                      onChange={(event) =>
-                        setSeats((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, name: event.target.value } : item,
-                          ),
-                        )
-                      }
-                    />
-                    {index === 0 ? null : (
-                      <button
-                        type="button"
-                        className="lobby-player-type shrink-0 rounded-full px-3 py-1.5 text-xs font-bold"
-                        data-kind={seat.kind}
-                        onClick={() =>
-                          setSeats((prev) =>
-                            prev.map((item, i) =>
-                              i === index
-                                ? { ...item, kind: item.kind === "bot" ? "human" : "bot" }
-                                : item,
-                            ),
-                          )
-                        }
-                      >
-                        {seat.kind === "bot" ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Bot size={13} /> ربات
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <Users size={13} /> بازیکن
-                          </span>
-                        )}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <button
-              type="button"
-              className="btn-primary lobby-start-button mt-4 w-full"
-              disabled={busy || !trimmed}
-              onClick={() =>
-                onLocal(
-                  count,
-                  plan.map((boardSeat, index) => ({
-                    name: index === 0 ? trimmed : seats[index]?.name || "",
-                    kind: index === 0 ? "human" : (seats[index]?.kind ?? "bot"),
-                    seat: boardSeat,
-                  })),
-                  trimmed,
-                  gameMode,
-                )
-              }
-            >
-              شروع بازی
-            </button>
-          </>
-        ) : (
-          <>
-            <div
-              className="lobby-tabs mt-4 flex gap-1.5 rounded-2xl bg-[#eaf2f7] p-1.5"
-              role="tablist"
-              aria-label="روش بازی آنلاین"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={onlineMode === "create"}
-                className={`seg rounded-xl py-2 text-sm font-bold ${onlineMode === "create" ? "seg-on" : ""}`}
-                onClick={() => setOnlineMode("create")}
-              >
-                ساخت اتاق
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={onlineMode === "join"}
-                className={`seg rounded-xl py-2 text-sm font-bold ${onlineMode === "join" ? "seg-on" : ""}`}
-                onClick={() => setOnlineMode("join")}
-              >
-                ورود با کد
-              </button>
-            </div>
-            {onlineMode === "create" ? (
+        {step === 3 ? (
+          <div className="lobby-step-content">
+            {joinWide ? (
+              <p className="lobby-host-note mt-3 rounded-xl px-3 py-2 text-xs leading-5">
+                نوع بازی این اتاق را میزبان انتخاب کرده است.
+              </p>
+            ) : null}
+
+            <input
+              className="field lobby-name-field mt-4"
+              maxLength={18}
+              value={name}
+              placeholder="نام شما"
+              aria-label="نام شما"
+              onChange={(event) => rememberName(event.target.value)}
+            />
+
+            {panel === "offline" ? (
               <>
-                <div className="lobby-choice-section mt-5">
+                <div className="lobby-subsection mt-4">
+                  <p className="mb-2 text-xs font-bold">رنگ مهره شما</p>
+                  <div className="flex flex-wrap gap-2">
+                    {choices.map((seat) => {
+                      const theme = themeFor(seat);
+                      const on = seat === activeSeat;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          className={`lobby-seat-color h-9 w-9 rounded-full ${on ? "ring-2 ring-[#14324f] ring-offset-2" : ""}`}
+                          style={{ background: theme.hex }}
+                          aria-label={theme.label}
+                          aria-pressed={on}
+                          onClick={() => chooseColor(seat)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="lobby-choice-section mt-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-bold">تعداد بازیکن‌ها</p>
+                    <p className="text-xs font-bold">چند نفر بازی می‌کنید؟</p>
                     <span className="text-[11px] opacity-60">۲ تا ۶ نفر</span>
                   </div>
                   <div className="grid grid-cols-5 gap-2">
@@ -400,46 +347,189 @@ export function Lobby({
                     ))}
                   </div>
                 </div>
+                <ul className="mt-3 space-y-2">
+                  {plan.map((boardSeat, index) => {
+                    const seat = seats[index];
+                    const theme = themeFor(boardSeat);
+                    return (
+                      <li
+                        key={theme.id}
+                        className="lobby-player-row flex items-center gap-2 rounded-2xl px-2 py-1"
+                      >
+                        <span
+                          className="h-7 w-7 shrink-0 rounded-full"
+                          style={{ background: theme.hex }}
+                        />
+                        <input
+                          className="field !border-transparent !bg-transparent !py-1.5"
+                          value={index === 0 ? trimmed || "شما" : seat.name}
+                          disabled={index === 0}
+                          maxLength={18}
+                          aria-label={theme.label}
+                          onChange={(event) =>
+                            setSeats((prev) =>
+                              prev.map((item, i) =>
+                                i === index
+                                  ? { ...item, name: event.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                        {index === 0 ? null : (
+                          <button
+                            type="button"
+                            className="lobby-player-type shrink-0 rounded-full px-3 py-1.5 text-xs font-bold"
+                            data-kind={seat.kind}
+                            onClick={() =>
+                              setSeats((prev) =>
+                                prev.map((item, i) =>
+                                  i === index
+                                    ? {
+                                        ...item,
+                                        kind: item.kind === "bot" ? "human" : "bot",
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                          >
+                            {seat.kind === "bot" ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Bot size={13} /> ربات
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <Users size={13} /> بازیکن
+                              </span>
+                            )}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : (
+              <>
+                <div
+                  className="lobby-tabs mt-4 flex gap-1.5 rounded-2xl bg-[#eaf2f7] p-1.5"
+                  role="tablist"
+                  aria-label="روش بازی آنلاین"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={onlineMode === "create"}
+                    className={`seg rounded-xl py-2 text-sm font-bold ${onlineMode === "create" ? "seg-on" : ""}`}
+                    onClick={() => setOnlineMode("create")}
+                  >
+                    ساخت اتاق
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={onlineMode === "join"}
+                    className={`seg rounded-xl py-2 text-sm font-bold ${onlineMode === "join" ? "seg-on" : ""}`}
+                    onClick={() => setOnlineMode("join")}
+                  >
+                    ورود با کد
+                  </button>
+                </div>
+                {onlineMode === "create" ? (
+                  <>
+                    <div className="lobby-choice-section mt-4">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-bold">تعداد بازیکن‌ها</p>
+                      </div>
+                      <div className="grid grid-cols-5 gap-2">
+                        {COUNTS.map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={`count-btn ${count === value ? "count-on" : ""}`}
+                            onClick={() => setCount(value)}
+                          >
+                            {faDigits(value)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      className="field lobby-code-field mt-4 text-center tracking-[0.28em] uppercase"
+                      value={code}
+                      maxLength={8}
+                      placeholder="کد اتاق"
+                      aria-label="کد اتاق"
+                      onChange={(event) => setCode(event.target.value.toUpperCase())}
+                    />
+                  </>
+                )}
+              </>
+            )}
+
+            <div className="lobby-step-actions">
+              <button
+                type="button"
+                className="lobby-back-button"
+                onClick={() => setStep(2)}
+              >
+                مرحلهٔ قبل
+              </button>
+              {panel === "offline" ? (
                 <button
                   type="button"
-                  className="btn-primary lobby-start-button mt-4 w-full"
+                  className="btn-primary lobby-start-button"
+                  disabled={busy || !trimmed}
+                  onClick={() =>
+                    onLocal(
+                      count,
+                      plan.map((boardSeat, index) => ({
+                        name: index === 0 ? trimmed : seats[index]?.name || "",
+                        kind: index === 0 ? "human" : (seats[index]?.kind ?? "bot"),
+                        seat: boardSeat,
+                      })),
+                      trimmed,
+                      gameMode,
+                    )
+                  }
+                >
+                  شروع بازی
+                </button>
+              ) : onlineMode === "create" ? (
+                <button
+                  type="button"
+                  className="btn-primary lobby-start-button"
                   disabled={busy || !trimmed}
                   onClick={() => onCreate(count, trimmed, gameMode)}
                 >
                   ساخت اتاق
                 </button>
-              </>
-            ) : (
-              <>
-                <input
-                  className="field lobby-code-field mt-4 text-center tracking-[0.28em] uppercase"
-                  value={code}
-                  maxLength={8}
-                  placeholder="کد اتاق"
-                  aria-label="کد اتاق"
-                  onChange={(event) => setCode(event.target.value.toUpperCase())}
-                />
+              ) : (
                 <button
                   type="button"
-                  className="btn-primary lobby-start-button mt-4 w-full"
+                  className="btn-primary lobby-start-button"
                   disabled={busy || !trimmed || code.trim().length < 4}
                   onClick={() => onJoin(code, trimmed)}
                 >
                   ورود به اتاق
                 </button>
-              </>
-            )}
-          </>
-        )}
+              )}
+            </div>
 
-        {error ? (
-          <button
-            type="button"
-            className="mt-4 w-full rounded-2xl bg-rose-500/15 px-3 py-2 text-right text-sm text-rose-800"
-            onClick={onDismissError}
-          >
-            {error}
-          </button>
+            {error ? (
+              <button
+                type="button"
+                className="mt-4 w-full rounded-2xl bg-rose-500/15 px-3 py-2 text-right text-sm text-rose-800"
+                onClick={onDismissError}
+              >
+                {error}
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="lobby-mobile-preview mx-auto mt-6 w-full max-w-sm lg:hidden">
